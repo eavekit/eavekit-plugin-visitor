@@ -1,0 +1,37 @@
+[project]
+name = "eavekit-visitor"
+version = "0.1.0+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
+description = "访客登录：留言前用邮箱验证码或 GitHub 登录，和后台登录完全分开"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["eavekit>=0.1.5,<0.2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "psycopg[binary]>=3.2"]
+
+[project.entry-points."eavekit.plugins"]
+visitor = "eavekit_visitor:Visitor"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["eavekit_visitor"]
+
+[tool.setuptools.package-data]
+eavekit_visitor = ["icon.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+
+[tool.ruff]
+line-length = 180
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "E731"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eavekit_visitor"]

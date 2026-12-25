@@ -1,0 +1,145 @@
+<img src="docs/banner.svg" width="100%" alt="访客登录：进门说一声，留言不冒名">
+
+# 访客登录
+
+留言前先报个名：邮箱收个验证码，或者点一下 GitHub。看文章不用登录，也没有密码要记。
+
+## 做什么
+
+- 邮箱 6 位验证码，或 GitHub 授权。登录一次管 30 天，到期再来。
+- 名字全站不重样。换相似字、加空格、全角半角都算同一个，改过名的旧名字也不让给别人。
+- GitHub 不要任何权限，只看公开资料，头像存在自己这里。
+- 能改名字和网址、换邮箱、关掉回复通知、退出所有设备、注销。
+- 站长能停用一个人，也能点“以后免审”。
+- 和后台登录是两回事：表、Cookie、代码都不共用，访客怎么登录都进不了后台。
+
+不做的：密码、短信、微信登录、实名认证、按邮箱自动合并账号。
+
+## 安装和开关
+
+```bash
+pip install vendor/*.whl
+```
+
+```python
+kit = Kit(Site(), [Mail(), Comments(), Visitor()])
+```
+
+默认关着，照下面的顺序准备好再开：
+
+1. 给访客接口单开一个子域名，例如 `talk.example.com`，和网站在同一个主域名下，都用 https。网关只转 `/v1/visitor`、`/v1/comments`、`/v1/counts`、`/v1/unsubscribe` 这几类，后台的地址不要转。
+2. 站点给 `/v1/visitor` 和 `/v1/comments` 放行带 Cookie 的跨域请求，来源只写网站这一个。别的接口不要放行。
+3. 填 `visitor_site`、`visitor_home`、`visitor_reserved`。
+4. 要用邮箱登录，先把邮件插件配好，试发成功。
+5. 要用 GitHub 登录，在 GitHub 的 Settings、Developer settings、OAuth Apps 里建一个应用，回调地址填 `https://talk.example.com/v1/visitor/github/done`，把 Client ID 和密钥填进设置。
+6. 改 `visitor_on`。
+
+开着却一种登录方式都没配好时，谁也不能留言，不会变成不登录就能写。告警里会说缺什么。
+
+开之前先想好实名这件事：[《互联网跟帖评论服务管理规定》](https://www.gov.cn/xinwen/2022-11/16/content_5727349.htm)要求给注册用户认证真实身份，邮箱和 GitHub 都不算。自己的网站归不归它管，问一下备案的地方。网站的隐私说明也要跟着改。
+
+要协议 0.1，SQLite 或 PostgreSQL 都行，不用参数。
+
+不要它：把 `visitor_on` 关掉，或者从清单里去掉、重启。留言会退回成不用登录就能写。
+
+## 依赖
+
+- 必须有的，由站点或别的插件提供。站点的 `client_ip` 要能防伪造：
+
+| 能力 | 要有的函数 |
+|---|---|
+| `vault` | `seal(用途, 文字)`、`open(用途, 密文)`、`tag(用途, 值)`。用途是 `visitor.mail`、`visitor.pkce`、`visitor.code`、`visitor.box`、`ip` |
+| `safety` | `limiter(几次, 几秒)`、`banned(db, 谁)`、`strike(db, 谁, 原因)` |
+
+- 有就用的：能力 `mail`，没有就不能用邮箱登录。邮件插件 0.2.3 起，验证码马上发；更早的要等下一轮，最多一分钟。
+- 给别人用的：能力 `visitor`，写 `kit.service("visitor")` 拿到，没装时是 `None`。都不提交：
+
+| 函数 | 作用 |
+|---|---|
+| `on` | 开着没有。开着就要登录才能写，不管登录方式配没配好 |
+| `who(db, request)` | 是哪位访客，有 `id`、`name`、`link`、`way`、`trusted`。没登录是空，停用的抛 403 |
+| `must(db, request)` | 同上，没登录抛 401 |
+| `mail_of(db, 编号)` | 回复通知发到哪里。没有邮箱、关了通知或停用了，都是空 |
+| `mute(db, 编号)` | 不再给他发通知，退订链接用 |
+| `faces(db, 编号们)` | 有头像的，给头像的地址 |
+| `cards(db, 编号们)` | 给审核的人看的资料，有邮箱，不能给访客 |
+
+- 发出事件 `visitor.purged(db, 编号, 留言怎么办)`，有人注销时发，第三个是 `keep` 或 `delete`。
+- 往公共位置 `monitor.checks` 放了开着却没配好的提醒。
+- 会连 `github.com`、`api.github.com` 和 `avatars.githubusercontent.com`。连不上时访客回到原来那页，提示换一种方式。
+
+## 设置
+
+| 键 | 名字 | 默认 | 说明 |
+|---|---|---|---|
+| `visitor_on` | 访客登录 | 关 | 开了以后，要登录才能留言 |
+| `visitor_site` | 网站的地址 | 空 | 比如 `https://www.example.com`，后面不带斜杠。只收从这里来的请求，登录完也只回这里 |
+| `visitor_home` | 访客接口的地址 | 空 | 比如 `https://talk.example.com`，要和网站在同一个主域名下 |
+| `visitor_days` | 登录一次管几天 | 30 | 1 到 90 |
+| `visitor_ways` | 开哪几种登录方式 | `mail, github` | `mail` 是邮箱验证码，`github` 是 GitHub |
+| `visitor_github_id` | GitHub 应用的 Client ID | 空 | |
+| `visitor_github_secret` | GitHub 应用的密钥 | 空 | 只留在服务器上 |
+| `visitor_reserved` | 访客不能用的名字 | 站长, 管理员 | 逗号隔开，把站长的名字写上。名字里带着这些字的也不行 |
+| `visitor_mails_a_day` | 全站一天最多发几封验证码 | 200 | 0 到 10000。邮箱有发信上限，给别的通知留一点 |
+
+## 权限
+
+| 键 | 能做什么 | 建议给谁 |
+|---|---|---|
+| `visitor:manage` | 看和管理访客的账号，看得到邮箱 | 站长 |
+
+## 接口
+
+改东西的都只收从 `visitor_site` 来的。
+
+| 接口 | 谁能调 | 做什么 |
+|---|---|---|
+| `GET /v1/visitor/me` | 公开 | 现在是谁，开着哪几种登录方式，是不是还差起名字 |
+| `POST /v1/visitor/mail` | 公开，限频 | 发验证码。邮箱注册过没有，回答都一样 |
+| `POST /v1/visitor/mail/code` | 公开，凭验证码 | 登录。第一次来的接着起名字 |
+| `POST /v1/visitor/name` | 公开，凭上一步 | 起名字，建账号 |
+| `GET /v1/visitor/github` | 公开 | 跳到 GitHub，`back` 是登录完回哪一页 |
+| `GET /v1/visitor/github/done` | 公开，凭一次性的 `state` | GitHub 回来，跳回那一页的 `#comments`。没成的带 `?login=failed`，太频繁的带 `?login=slow` |
+| `GET /v1/visitor/face/{pid}` | 公开 | 头像 |
+| `POST /v1/visitor/me` | 登录的访客 | 改名字、网址，开关回复通知 |
+| `POST /v1/visitor/me/mail` | 10 分钟内登录的访客 | 补邮箱或换邮箱，先发验证码 |
+| `POST /v1/visitor/me/mail/code` | 10 分钟内登录的访客 | 交验证码，换上新邮箱，给旧邮箱说一声 |
+| `POST /v1/visitor/out` | 公开 | 退出，`all` 是所有设备 |
+| `POST /v1/visitor/gone` | 10 分钟内登录的访客 | 注销，`comments` 是 `keep` 或 `delete` |
+| `GET /admin/visitors` | `visitor:manage` | 访客的账号，一次 50 个。`q` 搜名字、GitHub 用户名和完整的邮箱 |
+| `POST /admin/visitors/{pid}/state` | `visitor:manage` | 停用或恢复，以后免审或照常审 |
+| `POST /admin/visitors/{pid}/delete` | `visitor:manage` | 替他注销 |
+
+## 数据表
+
+| 表 | 存什么 | 有没有个人信息 |
+|---|---|---|
+| `visitor_people` | 账号 | 有，名字、网址、GitHub 编号和用户名；邮箱加密，另存查重用的指纹 |
+| `visitor_names` | 用过的名字 | 有，名字 |
+| `visitor_faces` | GitHub 头像 | 有，头像 |
+| `visitor_sessions` | 登录状态，只存指纹 | 没有 |
+| `visitor_tries` | 登录到一半的，10 分钟后清掉 | 有，邮箱加密，GitHub 编号、用户名和头像地址 |
+
+注销的人，这几张表里马上全删掉。以前的备份里还有，等备份到期。
+
+## 停用和移除
+
+关掉以后账号都留着，再开就能接着用，登录状态没到期的也还在。
+
+不再要了，先备份，再删这五张表。评论里只剩名字，和以前不用登录时一样。
+
+## 升级记录
+
+### 0.1.0
+
+第一版，没有升级步骤。
+
+## 动手改
+
+```bash
+pip install vendor/*.whl
+pip install --find-links vendor -e '.[dev]'
+pytest && (cd web && node --test)
+```
+
+只用假的 GitHub 和假邮箱测过。[怎么测](https://github.com/eavekit/eavekit/blob/main/docs/test-a-plugin.md) · [怎么发版](https://github.com/eavekit/eavekit/blob/main/docs/release.md)
