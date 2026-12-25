@@ -11,8 +11,9 @@ class Visitor(Plugin):
     name = "visitor"
     title = "访客登录"
     protocol = "0.1"
-    version = "0.1.1"
+    version = "0.1.2"
     project = "eavekit/eavekit-plugin-visitor"
+    tags = ("访客", "登录")
     depends = ("eavekit/eavekit-plugin-safety >=0.1,<0.2",)
     suggests = ("eavekit/eavekit-plugin-mail >=0.2.3,<0.3",)
     needs = ("vault", "safety")

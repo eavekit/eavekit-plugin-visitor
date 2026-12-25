@@ -79,6 +79,7 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 - 发出事件 `visitor.purged(db, 编号, 留言怎么办)`，有人注销时发，第三个是 `keep` 或 `delete`。
 - 往公共位置 `monitor.checks` 放了开着却没配好的提醒。
 - 会连 `github.com`、`api.github.com` 和 `avatars.githubusercontent.com`。连不上时访客回到原来那页，提示换一种方式。
+- `GET /v1/visitor/github` 和 `GET /v1/visitor/github/done` 要写库。站点平时给 GET 只读连接的，这两个要例外。
 
 ## 设置
 
@@ -142,6 +143,10 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 不再要了，先备份，再删这六张表。评论里只剩名字，和以前不用登录时一样。
 
 ## 升级记录
+
+### 0.1.2
+
+插件管理里多了简介和标签。README 写明去 GitHub 和从那里回来的两个接口是 GET、但会写库，站点别给只读的数据库。没有升级步骤，能直接退回 0.1.1。
 
 ### 0.1.1
 

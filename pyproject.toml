@@ -1,7 +1,7 @@
 [project]
 name = "eavekit-visitor"
-version = "0.1.1+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
-description = "访客登录：留言前用邮箱验证码或 GitHub 登录，和后台登录完全分开"
+version = "0.1.2+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
+description = "访客留言前用邮箱验证码或 GitHub 登录，和后台登录分开"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["eavekit>=0.1.10,<0.2"]
