@@ -1,10 +1,10 @@
 // 现成的访客账号页，在后台安装时由插件管理加载。网站上的登录框由网站画，照 index.js 写
 import { h } from 'vue'
-import { definePlugin } from 'eavekit-web'
 import { createVisitors, visitorPlugin } from './index.js'
-import { ago, page, stamp } from './parts.js'
+import { ago, inZone, page, stamp } from './parts.js'
 
 export const createPage = host => {
+  inZone(host)
   const visitors = createVisitors(host)
   let timer
   const load = async ({ s }) => { const q = s.words.trim(), got = await visitors.load({ q }); if (q === s.words.trim()) Object.assign(s, got) }
@@ -29,4 +29,4 @@ export const createPage = host => {
   })
 }
 
-export default host => definePlugin(visitorPlugin({ menus: [{ path: '/visitors', title: '访客', component: createPage(host) }] }))
+export default host => visitorPlugin({ blocks: [{ id: 'all', path: '/visitors', title: '访客', component: createPage(host), fits: ['page'] }] })

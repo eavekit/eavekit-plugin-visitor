@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
+import { register } from 'node:module'
 import { test } from 'node:test'
-import { createVisitor, createVisitors, visitorPlugin } from './index.js'
+
+// 检查时不装 eavekit-web，给最小的替身。认不认得由框架那边拿真的再查一遍
+const stub = 'data:text/javascript,' + encodeURIComponent('export const definePlugin = x => x')
+register('data:text/javascript,' + encodeURIComponent(`export const resolve = (name, at, next) => name === 'eavekit-web' ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(name, at)`))
+const { createVisitor, createVisitors, visitorPlugin } = await import('./index.js')
 
 const answer = (status, data) => ({ ok: status < 400, status, json: async () => data })
 
 test('报名字和版本', () => {
-  assert.deepEqual(visitorPlugin(), { name: 'visitor', protocol: '0.1', requires: [], menus: [] })
+  assert.deepEqual(visitorPlugin(), { name: 'visitor', protocol: '0.1', blocks: [] })
 })
 test('每次都带上登录状态，只有改东西的才发正文', async () => {
   const sent = [], it = createVisitor('https://talk.example.com', { fetch: async (url, how) => { sent.push([url, how]); return answer(200, { on: true }) } })

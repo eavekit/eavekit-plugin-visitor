@@ -1,10 +1,10 @@
 [project]
 name = "eavekit-visitor"
-version = "0.1.2+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
+version = "0.1.3+eave"  # 发版改这里、插件类里的 version、web/package.json 和升级记录，测试会核对四处一样
 description = "访客留言前用邮箱验证码或 GitHub 登录，和后台登录分开"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["eavekit>=0.1.10,<0.2"]
+dependencies = ["eavekit>=0.1.23,<0.2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "psycopg[binary]>=3.2"]
@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 packages = ["eavekit_visitor"]
 
 [tool.setuptools.package-data]
-eavekit_visitor = ["icon.svg"]
+eavekit_visitor = ["icon.svg", "shots/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

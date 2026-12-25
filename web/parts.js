@@ -7,8 +7,12 @@ const dress = () => {
   if (![...document.styleSheets].some(s => s.href === href) && !document.querySelector(`link[href="${href}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }))
 }
 
-const MIN = 6e4, HOUR = 60 * MIN, DAY = 24 * HOUR, two = n => String(n).padStart(2, '0')
-export const stamp = t => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}` }
+const MIN = 6e4, HOUR = 60 * MIN, DAY = 24 * HOUR
+// 时间按站点的时区写（host.zone），站点没说就按设备的。读完菜单它才准，所以用的时候才取
+const clocks = {}, clock = zone => clocks[zone] ??= new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+let site
+export const inZone = host => { site = host }
+export const stamp = t => { const p = Object.fromEntries(clock(site?.zone).formatToParts(t).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}` }
 export const ago = t => {
   const s = Date.now() - t
   return s < MIN ? '刚刚' : s < HOUR ? `${s / MIN | 0} 分钟前` : s < DAY ? `${s / HOUR | 0} 小时前` : s < 30 * DAY ? `${s / DAY | 0} 天前` : stamp(t).slice(0, 10)

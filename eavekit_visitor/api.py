@@ -141,8 +141,7 @@ def build(kit, people: People) -> APIRouter:
         key, letter = people.post_code(db, request, mail, person)
         db.commit()
         half(response, key)
-        if now := getattr(kit.service("mail"), "now", None):  # 邮件插件 0.2.3 起有，没有就等下一轮，最多一分钟
-            later.add_task(now, letter)
+        later.add_task(kit.service("mail").now, letter)
         return {"wait": 60}
 
     def check_code(db: Db_, request: Request, tag: str, code: str, person: str = "") -> tuple[str, str]:

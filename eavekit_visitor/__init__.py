@@ -11,7 +11,7 @@ class Visitor(Plugin):
     name = "visitor"
     title = "访客登录"
     protocol = "0.1"
-    version = "0.1.2"
+    version = "0.1.3"
     project = "eavekit/eavekit-plugin-visitor"
     tags = ("访客", "登录")
     depends = ("eavekit/eavekit-plugin-safety >=0.1,<0.2",)
@@ -20,6 +20,7 @@ class Visitor(Plugin):
     uses = ("mail",)
     provides = ("visitor",)
     metadata = Base.metadata
+    sealed = (("visitor_people", "mail", "visitor.mail"), ("visitor_tries", "mail", "visitor.mail"), ("visitor_tries", "verifier", "visitor.pkce"))
     permissions = (Permission("visitor:manage", "看和管理访客的账号", "评论"),)
     settings = (
         Setting("visitor_on", "访客登录", False, "开了以后，要登录才能留言", careful=True),

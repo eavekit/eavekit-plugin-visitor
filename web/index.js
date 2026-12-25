@@ -1,5 +1,7 @@
 // 访客登录的前端：只有逻辑，样子由站点画。visitorPlugin 给后台用，createVisitor 给网站的留言框用
-export const visitorPlugin = ({ menus = [] } = {}) => ({ name: 'visitor', protocol: '0.1', requires: [], menus })
+import { definePlugin } from 'eavekit-web'
+
+export const visitorPlugin = ({ blocks = [] } = {}) => definePlugin({ name: 'visitor', protocol: '0.1', blocks })
 
 // host.api 见协议第 10 节。站长管账号用
 export const createVisitors = ({ api }) => ({
