@@ -29,21 +29,31 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 
 1. 给访客接口单开一个子域名，例如 `talk.example.com`，和网站在同一个主域名下，都用 https。网关只转 `/v1/visitor`、`/v1/comments`、`/v1/counts`、`/v1/unsubscribe` 这几类，后台的地址不要转。
 2. 站点给 `/v1/visitor` 和 `/v1/comments` 放行带 Cookie 的跨域请求，来源只写网站这一个。别的接口不要放行。
-3. 填 `visitor_site`、`visitor_home`、`visitor_reserved`。
+3. 填 `visitor_site`、`visitor_home`。`visitor_reserved` 里加上你的名字、常用的网名和看着相近的字，不加就有人能起。
 4. 要用邮箱登录，先把邮件插件配好，试发成功。
 5. 要用 GitHub 登录，在 GitHub 的 Settings、Developer settings、OAuth Apps 里建一个应用，回调地址填 `https://talk.example.com/v1/visitor/github/done`，把 Client ID 和密钥填进设置。
-6. 改 `visitor_on`。
+6. 改 `visitor_on`，同时打开评论的 `comments_login`（必须登录才能写）。不打开的话，访客登录哪天没启动，留言会退回成不登录就能写，还能用别人的名字。
 
 开着却一种登录方式都没配好时，谁也不能留言，不会变成不登录就能写。告警里会说缺什么。
 
 开之前先想好实名这件事：[《互联网跟帖评论服务管理规定》](https://www.gov.cn/xinwen/2022-11/16/content_5727349.htm)要求给注册用户认证真实身份，邮箱和 GitHub 都不算。自己的网站归不归它管，问一下备案的地方。网站的隐私说明也要跟着改。
 
+页面用现成的：`import visitor from 'eavekit-visitor-web/page.js'`，把 `visitor(host)` 放进 `createKit` 的 `plugins`。装了插件管理的站点，在后台装上就有。
+
 要协议 0.1，SQLite 或 PostgreSQL 都行，不用参数。
 
-不要它：把 `visitor_on` 关掉，或者从清单里去掉、重启。留言会退回成不用登录就能写。
+不要它：把 `visitor_on` 关掉，或者从清单里去掉、重启。评论的 `comments_login` 关着时，留言退回成不用登录就能写；开着时谁也不能留言。
 
 ## 依赖
 
+- 要一起装：[安全防护](https://github.com/eavekit/eavekit-plugin-safety) 0.1.x。站点自己给 `vault`、`safety` 的，在 `site.toml` 里写明替代，不然启动时报错，报错里有写法：
+
+```toml
+[replace]
+"eavekit/eavekit-plugin-safety" = "site"
+```
+
+- 一起装更好：[邮件](https://github.com/eavekit/eavekit-plugin-mail)。
 - 必须有的，由站点或别的插件提供。站点的 `client_ip` 要能防伪造：
 
 | 能力 | 要有的函数 |
@@ -59,6 +69,8 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 | `on` | 开着没有。开着就要登录才能写，不管登录方式配没配好 |
 | `who(db, request)` | 是哪位访客，有 `id`、`name`、`link`、`way`、`trusted`。没登录是空，停用的抛 403 |
 | `must(db, request)` | 同上，没登录抛 401 |
+| `hold(db, 编号)` | 替他写东西前先调：占住账号，到提交为止他注销不了。已经注销了是假，就别写了 |
+| `gone(db, 编号们)` | 谁注销了，留言怎么办。每隔一阵查一次，没听到的事件能补上 |
 | `mail_of(db, 编号)` | 回复通知发到哪里。没有邮箱、关了通知或停用了，都是空 |
 | `mute(db, 编号)` | 不再给他发通知，退订链接用 |
 | `faces(db, 编号们)` | 有头像的，给头像的地址 |
@@ -79,7 +91,7 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 | `visitor_ways` | 开哪几种登录方式 | `mail, github` | `mail` 是邮箱验证码，`github` 是 GitHub |
 | `visitor_github_id` | GitHub 应用的 Client ID | 空 | |
 | `visitor_github_secret` | GitHub 应用的密钥 | 空 | 只留在服务器上 |
-| `visitor_reserved` | 访客不能用的名字 | 站长, 管理员 | 逗号隔开，把站长的名字写上。名字里带着这些字的也不行 |
+| `visitor_reserved` | 访客不能用的名字 | 站长, 管理员 | 逗号隔开。把站长的名字、常用的网名和看着相近的字都写上，默认没有。名字里带着这些字的也不行 |
 | `visitor_mails_a_day` | 全站一天最多发几封验证码 | 200 | 0 到 10000。邮箱有发信上限，给别的通知留一点 |
 
 ## 权限
@@ -103,7 +115,7 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 | `GET /v1/visitor/face/{pid}` | 公开 | 头像 |
 | `POST /v1/visitor/me` | 登录的访客 | 改名字、网址，开关回复通知 |
 | `POST /v1/visitor/me/mail` | 10 分钟内登录的访客 | 补邮箱或换邮箱，先发验证码 |
-| `POST /v1/visitor/me/mail/code` | 10 分钟内登录的访客 | 交验证码，换上新邮箱，给旧邮箱说一声 |
+| `POST /v1/visitor/me/mail/code` | 10 分钟内登录的访客 | 交验证码，换上新邮箱，给旧邮箱说一声，别的设备都退出 |
 | `POST /v1/visitor/out` | 公开 | 退出，`all` 是所有设备 |
 | `POST /v1/visitor/gone` | 10 分钟内登录的访客 | 注销，`comments` 是 `keep` 或 `delete` |
 | `GET /admin/visitors` | `visitor:manage` | 访客的账号，一次 50 个。`q` 搜名字、GitHub 用户名和完整的邮箱 |
@@ -117,18 +129,23 @@ kit = Kit(Site(), [Mail(), Comments(), Visitor()])
 | `visitor_people` | 账号 | 有，名字、网址、GitHub 编号和用户名；邮箱加密，另存查重用的指纹 |
 | `visitor_names` | 用过的名字 | 有，名字 |
 | `visitor_faces` | GitHub 头像 | 有，头像 |
+| `visitor_gone` | 注销了的编号，留言是留下还是删掉 | 没有 |
 | `visitor_sessions` | 登录状态，只存指纹 | 没有 |
 | `visitor_tries` | 登录到一半的，10 分钟后清掉 | 有，邮箱加密，GitHub 编号、用户名和头像地址 |
 
-注销的人，这几张表里马上全删掉。以前的备份里还有，等备份到期。
+注销的人，这几张表里马上全删掉，只剩一个对不上人的编号。以前的备份里还有，等备份到期。
 
 ## 停用和移除
 
 关掉以后账号都留着，再开就能接着用，登录状态没到期的也还在。
 
-不再要了，先备份，再删这五张表。评论里只剩名字，和以前不用登录时一样。
+不再要了，先备份，再删这六张表。评论里只剩名字，和以前不用登录时一样。
 
 ## 升级记录
+
+### 0.1.1
+
+名字不再收偏旁和笔画符号，它们长得和“站长”的“长”一样。注销时正在发的留言、评论插件没启动时留下的，都会跟着处理，要评论 0.3.1。同一个邮箱加点、加号，发验证码算同一个。换了邮箱，别的设备都退出。后台有现成的页面。多一张表 `visitor_gone`，由 `kit.prepare()` 建好。要框架 0.1.10。自己给 `vault`、`safety` 的站点，升级时在 `site.toml` 加上“依赖”里写的替代。没有升级步骤。
 
 ### 0.1.0
 

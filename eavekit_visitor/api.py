@@ -129,8 +129,7 @@ def build(kit, people: People) -> APIRouter:
     def send_code(db: Db_, request: Request, response: Response, later: BackgroundTasks, tag: str, mail: str, person: str = "") -> dict:
         only("mail")
         allowed(db, tag)
-        name, _, domain = mail.partition("@")
-        box = kit.service("vault").tag("visitor.box", f"{name.split('+')[0]}@{domain}")  # a+1@ 和 a@ 是同一个信箱
+        box = kit.service("vault").tag("visitor.box", names.box(mail))
         if not people.hit("source", tag, 10, HOUR):
             raise HTTPException(429, "要得太多了，过一个小时再来")
         if not people.hit("minute", box, 1, 60):
@@ -306,6 +305,7 @@ def build(kit, people: People) -> APIRouter:
         old = people.open_mail(person)
         person.mail, person.mail_tag = people.vault.seal("visitor.mail", mail), people.mail_tag(mail)
         people.forget(db, h)
+        db.query(Session).filter(Session.person == person.id, Session.hash != people.session(db, request).hash).delete()  # 别的设备都退出
         host.audit(db, None, "visitor.mail", person.id)
         if old and old != mail and (box := kit.service("mail")):
             box.later(db, f"visitor moved {h[:32]}", old, "你的账号换了邮箱", f"你在 {people.set('site')} 的账号换了邮箱，以后用新的登录。\n\n不是你操作的话，马上联系站长。")

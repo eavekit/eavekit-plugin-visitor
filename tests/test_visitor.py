@@ -1,11 +1,12 @@
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from conftest import HOME, SITE
-from sqlalchemy import select, text, update
+from conftest import HOME, PG, SITE
+from sqlalchemy import create_engine, select, text, update
 
 from eavekit_visitor import github, names
 from eavekit_visitor.store import Name, Person, Session, Try, digest, now_ms
@@ -112,7 +113,8 @@ def test_name_step_cannot_be_skipped(browser):
 
 def test_nobody_can_be_flooded(browser, post, site, kit):
     ask = lambda mail, ip="1.1.1.1": browser(ip).post(f"{V}/mail", json={"mail": mail}).status_code
-    assert [ask("a@example.com"), ask("a@example.com", "2.2.2.2"), ask("a+9@example.com", "3.3.3.3")] == [200, 429, 429]  # 按信箱算，换来源、加尾巴都不行
+    # 按信箱算，换来源、加尾巴、加点都不行
+    assert [ask(m, f"{i}.2.2.2") for i, m in enumerate(("ab@gmail.com", "ab@gmail.com", "ab+9@gmail.com", "A.b@googlemail.com"))] == [200, 429, 429, 429]
     again(kit)
     assert [ask(f"n{i}@example.com") for i in range(11)] == [200] * 10 + [429]  # 按来源算
     again(kit)
@@ -268,7 +270,8 @@ def test_what_looks_the_same():
     assert same("沐阳", "沭阳", "沐陽", "沐·阳") and same("0ok", "Ook") and not same("小乙", "小丙")
 
 
-@pytest.mark.parametrize("name", ["", "   ", "!!!", "站长", "老站 长", "沭阳先生", "沐陽", "a" * 25, "小\u200b乙", "小\u202e乙", "ㅤ", "\ufdfa" * 20])
+@pytest.mark.parametrize("name", ["", "   ", "!!!", "站长", "老站 长", "沭阳先生", "沐陽", "站⻓", "站⾧", "站镸", "站丨长", "㇐乙",
+                                  "a" * 25, "小\u200b乙", "小\u202e乙", "ㅤ", "\ufdfa" * 20])
 def test_names_nobody_gets(browser, post, name):
     it = browser()
     it.post(f"{V}/mail", json={"mail": "b@example.com"})
@@ -357,11 +360,16 @@ def test_big_changes_need_a_fresh_login(join, site, post):
     assert me.post(f"{V}/me", json={"notify": False}).status_code == 200
 
 
-def test_old_mail_is_told(join, post, kit):
+def test_old_mail_is_told(join, browser, post, kit):
     me = join()
+    again(kit)
+    other = browser("2.2.2.2")  # 同一个人的另一台设备
+    other.post(f"{V}/mail", json={"mail": "a@example.com"})
+    assert other.post(f"{V}/mail/code", json={"code": post.code}).json()["me"]
     again(kit)
     me.post(f"{V}/me/mail", json={"mail": "new@example.com"})
     assert me.post(f"{V}/me/mail/code", json={"code": post.code}).status_code == 200
+    assert me.get(f"{V}/me").json()["me"] and other.get(f"{V}/me").json()["me"] is None
     assert [x[0] for x in post.waiting.values()] == ["a@example.com"]
 
 
@@ -371,8 +379,30 @@ def test_gone_means_gone(join, kit, site, how):
     me = join()
     assert me.post(f"{V}/gone", json={"comments": how}).json() == {"ok": True}
     assert kit.plugins[2].heard == [(me.me["id"], how)] and dump(site) == "[[], [], [], []]"
+    with site.session() as db:
+        assert kit.service("visitor").gone(db, [me.me["id"], "x"]) == {me.me["id"]: how}
+        assert not kit.service("visitor").hold(db, me.me["id"])
     assert me.get(f"{V}/me").json()["me"] is None
     join("z@example.com", "小乙")  # 名字放出来了
+
+
+def test_leaving_waits_for_the_words(join, kit, site):
+    """正在写的先存好，再注销；占不住的就是已经注销了。"""
+    if not PG:
+        pytest.skip("SQLite 一次只有一个在写，用 PostgreSQL 看先后")
+    me, people, done = join(), kit.service("visitor"), []
+    site.eng = create_engine(PG)
+    with site.session() as db:
+        assert people.hold(db, me.me["id"])
+        leaving = threading.Thread(target=lambda: done.append(me.post(f"{V}/gone", json={"comments": "keep"}).status_code))
+        leaving.start()
+        time.sleep(.5)
+        assert not done
+        db.commit()
+    leaving.join(10)
+    assert done == [200]
+    with site.session() as db:
+        assert not people.hold(db, me.me["id"])
 
 
 def test_owner_can_stop_someone(join, owner, kit, site):

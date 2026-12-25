@@ -11,7 +11,10 @@ class Visitor(Plugin):
     name = "visitor"
     title = "访客登录"
     protocol = "0.1"
-    version = "0.1.0"
+    version = "0.1.1"
+    project = "eavekit/eavekit-plugin-visitor"
+    depends = ("eavekit/eavekit-plugin-safety >=0.1,<0.2",)
+    suggests = ("eavekit/eavekit-plugin-mail >=0.2.3,<0.3",)
     needs = ("vault", "safety")
     uses = ("mail",)
     provides = ("visitor",)
@@ -25,7 +28,7 @@ class Visitor(Plugin):
         Setting("visitor_ways", "开哪几种登录方式", "mail, github", "mail 是邮箱验证码，github 是 GitHub", choices=("mail", "github"), many=True, careful=True),
         Setting("visitor_github_id", "GitHub 应用的 Client ID", "", careful=True),
         Setting("visitor_github_secret", "GitHub 应用的密钥", "", "只留在服务器上", secret=True, careful=True),
-        Setting("visitor_reserved", "访客不能用的名字", "站长, 管理员", "逗号隔开，把站长的名字写上。名字里带着这些字的也不行"),
+        Setting("visitor_reserved", "访客不能用的名字", "站长, 管理员", "逗号隔开。把站长的名字、常用的网名和看着相近的字都写上，默认没有。名字里带着这些字的也不行"),
         Setting("visitor_mails_a_day", "全站一天最多发几封验证码", 200, "0 到 10000。邮箱有发信上限，给别的通知留一点", least=0, most=10_000),
     )
     tasks = (Task("清理访客登录", "sweep", 10),)

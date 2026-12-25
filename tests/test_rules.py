@@ -1,6 +1,8 @@
 """每个插件都要过的，一般不用改。"""
 
+import ast
 import json
+import re
 import tomllib
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -21,6 +23,28 @@ def test_same_version_everywhere():
     assert tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"] == f"{here}+eave"
     assert json.loads((ROOT / "web/package.json").read_text("utf-8"))["version"] == here
     assert f"protocol: '{Visitor.protocol}'" in (ROOT / "web/index.js").read_text("utf-8")
+
+
+def test_web_package_has_every_file():
+    """源码里跑测试发现不了漏掉的：用到的每个文件都要写进 files，不然装上后打不了包。页面只能引用站点给的两个包。"""
+    told, used = json.loads((ROOT / "web/package.json").read_text("utf-8")), set()
+    todo = [x.removeprefix("./") for x in told["exports"].values()]
+    while todo:
+        if (name := todo.pop()) not in used:
+            used.add(name)
+            code = (ROOT / "web" / name).read_text("utf-8")
+            todo += re.findall(r"""['"]\./([^'"]+)['"]""", code)
+            assert set(re.findall(r"""from ['"]([^.'"][^'"]*)['"]""", code)) <= {"vue", "eavekit-web"}
+    assert used == set(told["files"]) and "page.js" in used
+
+
+def test_says_what_it_needs():
+    """后台安装和打包时不运行代码就要读得到，所以这几样都得直接写成文字。"""
+    code = ast.parse((ROOT / "eavekit_visitor/__init__.py").read_text("utf-8")).body
+    (body,) = [c.body for c in code if isinstance(c, ast.ClassDef) and c.name == "Visitor"]
+    told = {a.targets[0].id: a.value for a in body if isinstance(a, ast.Assign)}
+    assert ast.literal_eval(told["project"]) == "eavekit/eavekit-plugin-visitor"
+    assert all(ast.literal_eval(told[k]) for k in ("depends", "suggests", "essential") if k in told)
 
 
 def test_can_be_made_without_arguments():
@@ -45,5 +69,5 @@ def test_upgrade_twice_and_stop_twice(kit, site):
     kit.check()
     kit.stop()
     kit.start()
-    again = Kit(site, kit.plugins)
+    again = Kit(site, kit.plugins, replace=kit.replace)
     assert again.pending() == []

@@ -54,6 +54,13 @@ class Name(Base):
     person: Mapped[str] = mapped_column(String(32), index=True)
 
 
+class Gone(Base):
+    """注销了的账号，只剩编号和留言怎么办。当时没开着的插件，以后照它补上"""
+    __tablename__ = "visitor_gone"
+    person: Mapped[str] = mapped_column(String(32), primary_key=True)
+    comments: Mapped[str] = mapped_column(String(10))  # keep 或 delete
+
+
 class Face(Base):
     """GitHub 的头像，取一次存下，访客看留言时不用连 GitHub"""
     __tablename__ = "visitor_faces"

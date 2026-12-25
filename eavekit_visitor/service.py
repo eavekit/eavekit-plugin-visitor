@@ -9,7 +9,7 @@ from eavekit import Refuse
 from sqlalchemy import delete, func, or_, select, update
 
 from . import github, names
-from .store import Face, Name, Person, Session, Try, digest, new_key, now_ms
+from .store import Face, Gone, Name, Person, Session, Try, digest, new_key, now_ms
 
 COOKIE, HALF = "__Host-visitor", "__Host-visitor-try"
 MINUTE = 60_000
@@ -87,6 +87,18 @@ class People:
             raise Refuse("先登录", 401)
         return who
 
+    def hold(self, db, pid: str) -> bool:
+        """写东西前占住这个账号，到提交为止他注销不了；已经注销了是假。"""
+        same = update(Person).where(Person.id == pid).values(seen=Person.seen)  # 改成一样的，只为上锁，两种数据库都行
+        return db.execute(same, execution_options={"synchronize_session": False}).rowcount == 1
+
+    def gone(self, db, ids) -> dict[str, str]:
+        """这些编号里谁注销了，留言怎么办：keep 或 delete。没听到事件的插件，靠它补上。"""
+        ids, out = list(ids), {}
+        for i in range(0, len(ids), 500):
+            out |= {g.person: g.comments for g in db.scalars(select(Gone).where(Gone.person.in_(ids[i:i + 500])))}
+        return out
+
     def mail_of(self, db, pid: str) -> str:
         """回复通知发到哪里。没有邮箱、关了通知或停用了，都是空。"""
         person = db.get(Person, pid) if self.on else None
@@ -142,6 +154,10 @@ class People:
 
     def purge(self, db, p: Person, comments: str) -> None:
         """注销。留言怎么处理由评论插件听着事件做。"""
+        if not self.hold(db, p.id):  # 等他正在写的那条先存好，才不会漏下
+            raise Refuse("已经注销了", 404)
+        db.add(Gone(person=p.id, comments=comments))
+        db.flush()
         self.kit.emit("visitor.purged", db, p.id, comments)
         for table, column in ((Session, Session.person), (Face, Face.person), (Name, Name.person), (Try, Try.person)):
             db.execute(delete(table).where(column == p.id))
