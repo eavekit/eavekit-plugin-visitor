@@ -52,7 +52,7 @@ def test_answer_does_not_tell_who_is_here(join, browser, post, kit):
     old, new = a.post(f"{V}/mail", json={"mail": "old@example.com"}), b.post(f"{V}/mail", json={"mail": "new@example.com"})
     assert (old.status_code, old.json()) == (new.status_code, new.json()) == (200, {"wait": 60})
     assert post.box[-1][1:2] == post.box[-2][1:2] and len(post.box[-1][2]) == len(post.box[-2][2])
-    assert a.post(f"{V}/mail/code", json={"code": "0" * 6 if post.code != "0" * 6 else "1" * 6}).json() == {"detail": "验证码不对，或者过期了"}
+    assert a.post(f"{V}/mail/code", json={"code": "0" * 6 if post.code != "0" * 6 else "1" * 6}).json() == {"detail": "验证码错误或已过期"}
 
 
 def wrong(post):
@@ -436,11 +436,11 @@ def test_off_means_nothing_there(join, site, browser, kit):
 
 
 def test_half_set_up_stays_shut(site, browser, kit, post):
-    """开着但没配好，能力仍说开着，留言的一方会要求登录，不会退回成谁都能写。"""
+    """开着但均未配置，能力仍说开着，留言的一方会要求登录，不会退回成谁都能写。"""
     people = kit.service("visitor")
     post.on = False
     site.stored |= {"visitor_github_id": ""}
-    assert people.on and people.ways == [] and "没配好" in kit.plugins[-1].troubles(None)["visitor setup"]
+    assert people.on and people.ways == [] and "均未配置" in kit.plugins[-1].troubles(None)["visitor setup"]
     assert browser().post(f"{V}/mail", json={"mail": "a@example.com"}).status_code == 404
     post.on = True
     assert people.ways == ["mail"] and not kit.plugins[-1].troubles(None)
@@ -461,7 +461,7 @@ def test_for_other_plugins(join, app, kit, site, owner):
         assert (who.name, who.way, who.trusted) == ("小乙", "mail", False) and people.cards(db, [who.id])[who.id]["mail"] == "a@example.com"
         Ask.cookies = {}
         assert people.who(db, Ask) is None
-        with pytest.raises(Exception, match="先登录"):
+        with pytest.raises(Exception, match="请先登录"):
             people.must(db, Ask)
         Ask.cookies = dict(me.cookies)
         db.execute(update(Person).values(blocked=True))

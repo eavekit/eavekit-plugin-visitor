@@ -20,7 +20,7 @@ export const createVisitor = (base, { fetch = globalThis.fetch.bind(globalThis) 
     const data = await got.json().catch(() => ({}))
     if (got.ok) return data
     const plain = typeof data.detail === 'string'
-    throw Object.assign(new Error(plain ? data.detail : got.status === 422 ? '填得不对，检查一下' : '没连上，等一会儿再试'), { status: got.status })
+    throw Object.assign(new Error(plain ? data.detail : got.status === 422 ? '填写内容有误，请检查' : '连接失败，请稍后重试'), { status: got.status })
   }
   return {
     /** { on, ways, me, step, hint }。step 是 name 时还差起名字 */

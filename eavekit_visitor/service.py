@@ -59,12 +59,12 @@ class People:
     def misplaced(self) -> str:
         site, home = self.set("site"), self.set("home")
         if not (names.origin(site) and names.origin(home)):
-            return "网站和访客接口的地址要写成 https://www.example.com 这样，后面不带斜杠"
-        return "" if names.same_family(site, home) else "网站和访客接口不在同一个主域名下，浏览器不会带上登录状态"
+            return "网站地址和访客接口地址格式错误，应为 https://www.example.com，末尾不带斜杠"
+        return "" if names.same_family(site, home) else "网站和访客接口不在同一主域名下，访客无法保持登录"
 
     def wrong(self) -> str:
         """开着却用不了的原因，给告警用。"""
-        return self.on and (self.misplaced() or not self.ways and "访客登录开着，但邮箱和 GitHub 都没配好，现在谁也不能留言") or ""
+        return self.on and (self.misplaced() or not self.ways and "访客登录已启用，但邮箱和 GitHub 均未配置，目前所有人都无法评论") or ""
 
     def hit(self, what: str, who: str, most: int, seconds: int) -> bool:
         """限频。次数改了就换一个新的计数器。"""
@@ -78,13 +78,13 @@ class People:
         """这个请求是哪位访客，没登录是空。停用的抛 403。"""
         person = self.person(db, request)
         if person and person.blocked:
-            raise Refuse("这个账号停用了，不能留言", 403)
+            raise Refuse("此账号已停用，无法评论", 403)
         return self.card(person) if person else None
 
     def must(self, db, request) -> Who:
         """没登录抛 401。"""
         if not (who := self.who(db, request)):
-            raise Refuse("先登录", 401)
+            raise Refuse("请先登录", 401)
         return who
 
     def hold(self, db, pid: str) -> bool:
@@ -139,23 +139,23 @@ class People:
         """占下一个名字，返回整理过的。用过的名字一直归他，不让给别人。"""
         name = names.clean(name)
         if not name:
-            raise Refuse("名字要 1 到 24 个字，不能有看不见的字", 422)
+            raise Refuse("昵称须为 1 到 24 个字，且不能包含不可见字符", 422)
         if names.reserved(name, f"{self.set('reserved')},已注销"):
-            raise Refuse("这个名字不能用，换一个吧", 422)
+            raise Refuse("此昵称不可用，请换一个", 422)
         key = names.key(name)
         taken = db.get(Name, key)
         if taken and taken.person != pid:
-            raise Refuse("已经有人叫这个名字，或者看起来差不多，换一个吧", 409)
+            raise Refuse("此昵称已被使用或与已有昵称过于相似，请换一个", 409)
         if not taken:
             if db.scalar(select(func.count()).select_from(Name).where(Name.person == pid)) >= NAMES:
-                raise Refuse("改过太多次名字了，从用过的里面挑一个吧", 409)
+                raise Refuse("更改昵称次数过多，请选择曾用过的昵称", 409)
             db.add(Name(key=key, person=pid))
         return name
 
     def purge(self, db, p: Person, comments: str) -> None:
         """注销。留言怎么处理由评论插件听着事件做。"""
         if not self.hold(db, p.id):  # 等他正在写的那条先存好，才不会漏下
-            raise Refuse("已经注销了", 404)
+            raise Refuse("账号已注销", 404)
         db.add(Gone(person=p.id, comments=comments))
         db.flush()
         self.kit.emit("visitor.purged", db, p.id, comments)
@@ -213,7 +213,7 @@ class People:
         db.flush()
         h, site = digest(key), self.set("site").removeprefix("https://")
         db.execute(update(Try).where(Try.hash == h).values(code=self.vault.tag("visitor.code", f"{h}|{code}")))
-        text = f"验证码：{code}\n\n10 分钟内有效，在 {site} 用。\n\n不是你在操作的话，不用理会，也不要告诉别人。"
+        text = f"验证码：{code}\n\n10 分钟内有效，用于登录 {site}。\n\n如非本人操作，请忽略此邮件，不要将验证码告诉他人。"
         self.kit.service("mail").later(db, self.letter(h), mail, f"{site} 的验证码", text)
         return key, self.letter(h)
 

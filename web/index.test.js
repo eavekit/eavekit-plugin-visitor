@@ -24,8 +24,8 @@ test('每次都带上登录状态，只有改东西的才发正文', async () =>
 test('出错的话能直接给访客看', async () => {
   const it = said => createVisitor('', { fetch: async () => said })
   await assert.rejects(it(answer(429, { detail: '等一会儿' })).sendCode('a'), { message: '等一会儿', status: 429 })
-  await assert.rejects(it(answer(422, { detail: [{}] })).sendCode('a'), { message: '填得不对，检查一下' })
-  await assert.rejects(it({ ok: false, status: 502, json: async () => { throw 1 } }).me(), { message: '没连上，等一会儿再试' })
+  await assert.rejects(it(answer(422, { detail: [{}] })).sendCode('a'), { message: '填写内容有误，请检查' })
+  await assert.rejects(it({ ok: false, status: 502, json: async () => { throw 1 } }).me(), { message: '连接失败，请稍后重试' })
 })
 test('去 GitHub 的地址带着现在这页', () => {
   assert.equal(createVisitor('https://t.example.com').github('/posts/甲/'), 'https://t.example.com/v1/visitor/github?back=%2Fposts%2F%E7%94%B2%2F')
