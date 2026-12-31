@@ -6,6 +6,7 @@ import re
 import tomllib
 from importlib.metadata import entry_points
 from pathlib import Path
+from urllib.parse import unquote
 
 from eavekit import Kit, check
 
@@ -23,6 +24,22 @@ def test_same_version_everywhere():
     assert tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"] == f"{here}+eave"
     assert json.loads((ROOT / "web/package.json").read_text("utf-8"))["version"] == here
     assert f"protocol: '{Visitor.protocol}'" in (ROOT / "web/index.js").read_text("utf-8")
+
+
+def test_changelog():
+    """最新一段就是当前版本，每个版本都有更新内容、升级和回退三项。发布说明直接取这里的文字。"""
+    parts = re.split(r"^## +", (ROOT / "CHANGELOG.md").read_text("utf-8"), flags=re.M)[1:]
+    assert re.match(rf"{re.escape(Visitor.version)} - (\d{{4}}-\d{{2}}-\d{{2}}|未发布)\n", parts[0])
+    for part in parts:
+        assert re.findall(r"^\*\*(.+)\*\*$", part, re.M) == ["更新内容", "升级", "回退"], part.splitlines()[0]
+
+
+def test_badges():
+    """徽标服务读不到私有仓库，版本、框架和 Python 写的是固定数值，要和 pyproject.toml 一样。"""
+    told, text = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"], unquote((ROOT / "README.md").read_text("utf-8"))
+    frame = next(re.search(r"^eavekit>=([\d.]+)", x)[1] for x in told["dependencies"] if x.startswith("eavekit>="))
+    for name, value in (("版本", Visitor.version), ("框架", f"≥ {frame}"), ("Python", told["requires-python"].replace(">=", "≥ "))):
+        assert f"/badge/{name}-{value}-" in text
 
 
 def test_web_package_has_every_file():
