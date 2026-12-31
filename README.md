@@ -2,7 +2,7 @@
 
 # 访客登录
 
-[![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.1.4-blue)](https://github.com/eavekit/eavekit-plugin-visitor/releases/latest)
+[![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.1.5-blue)](https://github.com/eavekit/eavekit-plugin-visitor/releases/latest)
 [![测试](https://github.com/eavekit/eavekit-plugin-visitor/actions/workflows/check.yml/badge.svg?event=pull_request)](https://github.com/eavekit/eavekit-plugin-visitor/actions/workflows/check.yml)
 [![框架](https://img.shields.io/badge/%E6%A1%86%E6%9E%B6-%E2%89%A5%200.1.23-blue)](https://github.com/eavekit/eavekit/releases)
 [![Python](https://img.shields.io/badge/Python-%E2%89%A5%203.12-blue)](https://www.python.org/downloads/)
@@ -99,10 +99,10 @@ import visitor from 'eavekit-visitor-web/page.js'
 | `visitor_on` | 访客登录 | 关 | 启用后，登录才能评论 |
 | `visitor_site` | 网站地址 | 空 | 例如 `https://www.example.com`，末尾不带斜杠。只接受来自此网站的请求，登录后也只返回此网站 |
 | `visitor_home` | 访客接口地址 | 空 | 例如 `https://talk.example.com`，须与网站在同一主域名下 |
-| `visitor_days` | 登录有效期（天） | 30 | 1 到 90 |
+| `visitor_days` | 登录有效期 | 30 | 单位为天，1 到 90 |
 | `visitor_ways` | 启用的登录方式 | `mail, github` | `mail` 是邮箱验证码，`github` 是 GitHub |
 | `visitor_github_id` | GitHub 应用 Client ID | 空 | |
-| `visitor_github_secret` | GitHub 应用密钥 | 空 | 加密保存，不会显示 |
+| `visitor_github_secret` | GitHub 应用密钥 | 空 | 加密保存 |
 | `visitor_reserved` | 保留昵称 | 站长, 管理员 | 多个用逗号分隔。建议填写站长的名字、常用网名和字形相近的写法，默认不含。包含这些文字的昵称也不能使用 |
 | `visitor_mails_a_day` | 每日验证码邮件上限 | 200 | 0 到 10000。邮箱服务商有发信上限，请为其他通知预留额度 |
 
@@ -167,7 +167,7 @@ pytest && (cd web && node --test)
 
 ## 升级记录
 
-### 0.1.4
+### 0.1.5
 
 各版本的更新内容、升级方法和能否回退，见 [CHANGELOG.md](CHANGELOG.md)。
 

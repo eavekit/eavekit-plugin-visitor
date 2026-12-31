@@ -1,6 +1,6 @@
 [project]
 name = "eavekit-visitor"
-version = "0.1.4+eave"  # 发版改这里、插件类里的 version、web/package.json、CHANGELOG.md 和 README.md 的升级记录，测试会核对
+version = "0.1.5+eave"  # 发版改这里、插件类里的 version、web/package.json、CHANGELOG.md 和 README.md 的升级记录，测试会核对
 description = "访客使用邮箱验证码或 GitHub 登录后留言，与后台登录相互独立"
 readme = "README.md"
 requires-python = ">=3.12"
