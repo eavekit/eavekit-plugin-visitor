@@ -4,7 +4,7 @@
 
 [![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.1.5-blue)](https://github.com/eavekit/eavekit-plugin-visitor/releases/latest)
 [![测试](https://github.com/eavekit/eavekit-plugin-visitor/actions/workflows/check.yml/badge.svg?event=pull_request)](https://github.com/eavekit/eavekit-plugin-visitor/actions/workflows/check.yml)
-[![框架](https://img.shields.io/badge/%E6%A1%86%E6%9E%B6-%E2%89%A5%200.1.23-blue)](https://github.com/eavekit/eavekit/releases)
+[![框架](https://img.shields.io/badge/%E6%A1%86%E6%9E%B6-%E2%89%A5%200.1.25-blue)](https://github.com/eavekit/eavekit/releases)
 [![Python](https://img.shields.io/badge/Python-%E2%89%A5%203.12-blue)](https://www.python.org/downloads/)
 
 访客使用邮箱验证码或 GitHub 登录后留言，与后台登录相互独立。
@@ -22,7 +22,7 @@
 
 ## 安装和开关
 
-需要协议 0.1，支持 SQLite 和 PostgreSQL，创建插件时无需参数。
+需要协议 0.1，支持 SQLite、PostgreSQL、MySQL 和 MariaDB，创建插件时无需参数。
 
 ```bash
 pip install vendor/*.whl

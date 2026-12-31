@@ -1,14 +1,15 @@
-"""一个假的站点。默认用 SQLite，EAVEKIT_TEST_DB 指到 PostgreSQL 的空库就换成它，会清空那个库的 public。"""
+"""一个假的站点。默认用 SQLite，EAVEKIT_TEST_DB 指到 PostgreSQL、MySQL 或 MariaDB 的空库就换成它，会清空那个库。"""
 
 import os
 import re
 
 import pytest
-from eavekit import Host, Kit, Plugin
+from eavekit import Host, Kit, Plugin, fit
+from eavekit.sql import wipe
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 from safe import Safe
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import QueuePool
 
@@ -32,14 +33,11 @@ class Site(Host):
 
     def __init__(self, folder):
         # 只有一个连接：一个请求占了两个就会卡住，测试里马上能发现
-        self.eng = create_engine(PG or f"sqlite:///{folder}/t.db", poolclass=QueuePool, pool_size=1, max_overflow=0, pool_timeout=3)
+        self.eng = fit(create_engine(PG or f"sqlite:///{folder}/t.db", poolclass=QueuePool, pool_size=1, max_overflow=0, pool_timeout=3))
         self.log = []
         self.stored = {"visitor_on": True, "visitor_site": SITE, "visitor_home": HOME, "visitor_github_id": "app", "visitor_github_secret": "hush",
                        "visitor_reserved": "站长, 沐阳"}
-        if PG:
-            with self.eng.begin() as c:
-                c.execute(text("DROP SCHEMA public CASCADE"))
-                c.execute(text("CREATE SCHEMA public"))
+        wipe(self.eng)
 
     def engine(self):
         return self.eng
