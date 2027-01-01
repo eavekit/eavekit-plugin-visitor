@@ -173,4 +173,4 @@ pytest && (cd web && node --test)
 
 ## 许可证
 
-未公开，暂无许可证。
+[Apache-2.0](LICENSE)
