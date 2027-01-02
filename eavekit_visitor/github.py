@@ -42,7 +42,7 @@ def _get(url: str, form: dict | None = None, token: str = "", timeout: float = 1
     except (OSError, http.client.HTTPException, ValueError) as e:  # 对方的原话可能带着凭据，只留错误的种类
         raise Failed(type(e).__name__) from None
     if len(body) > MOST:
-        raise Failed("太大")
+        raise Failed("太大")  # i18n: 不显示
     return body
 
 
@@ -61,7 +61,7 @@ def who(client: str, secret: str, code: str, verifier: str, done: str) -> User:
         token = json.loads(_get(f"{WEB}/login/oauth/access_token", form))["access_token"]
         got = json.loads(_get(f"{API}/user", token=token))
         if type(got["id"]) is not int or got["id"] <= 0:
-            raise Failed("编号不对")
+            raise Failed("编号不对")  # i18n: 不显示
         return User(got["id"], str(got["login"])[:60], str(got.get("avatar_url") or ""))
     except (KeyError, TypeError, ValueError) as e:
         raise Failed(type(e).__name__) from None

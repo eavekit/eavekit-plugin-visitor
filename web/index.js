@@ -1,5 +1,6 @@
 // 访客登录的前端：只有逻辑，样子由站点画。visitorPlugin 给后台用，createVisitor 给网站的留言框用
 import { definePlugin } from 'eavekit-web'
+import { words } from './text.js'
 
 export const visitorPlugin = ({ blocks = [] } = {}) => definePlugin({ name: 'visitor', protocol: '0.1', blocks })
 
@@ -10,17 +11,20 @@ export const createVisitors = ({ api }) => ({
   remove: (id, comments) => api.post(`/admin/visitors/${id}/delete`, { comments })
 })
 
-// base 是访客接口的地址，例如 https://talk.example.com。出错抛 Error，message 能直接给访客看
-export const createVisitor = (base, { fetch = globalThis.fetch.bind(globalThis) } = {}) => {
+// base 是访客接口的地址，例如 https://talk.example.com。出错抛 Error，message 能直接给访客看。
+// lang 是网站现在的语言，例如 'en'，会变的传函数；不传就照浏览器的语言，连不上时的提示是中文
+export const createVisitor = (base, { fetch = globalThis.fetch.bind(globalThis), lang = '' } = {}) => {
+  const now = () => typeof lang === 'function' ? lang() : lang, t = words({ get lang () { return now() } })
   const call = async (path, body) => {
     const got = await fetch(`${base}/v1/visitor${path}`, {
       credentials: 'include',
-      ...body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      headers: { ...now() && { 'accept-language': now() }, ...body && { 'content-type': 'application/json' } },
+      ...body && { method: 'POST', body: JSON.stringify(body) }
     })
     const data = await got.json().catch(() => ({}))
     if (got.ok) return data
     const plain = typeof data.detail === 'string'
-    throw Object.assign(new Error(plain ? data.detail : got.status === 422 ? '填写内容有误，请检查' : '连接失败，请稍后重试'), { status: got.status })
+    throw Object.assign(new Error(plain ? data.detail : got.status === 422 ? t('bad.input') : t('bad.net')), { status: got.status })
   }
   return {
     /** { on, ways, me, step, hint }。step 是 name 时还差起名字 */
