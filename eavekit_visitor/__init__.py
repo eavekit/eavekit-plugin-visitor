@@ -12,7 +12,7 @@ class Visitor(Plugin):
     name = "visitor"
     title = "访客登录"
     protocol = "0.1"
-    version = "0.1.6"
+    version = "0.1.7"
     project = "eavekit/eavekit-plugin-visitor"
     tags = ("访客", "登录")
     depends = ("eavekit/eavekit-plugin-safety >=0.1,<0.2",)
@@ -28,7 +28,8 @@ class Visitor(Plugin):
         Setting("visitor_site", T("set.site"), "", T("set.site.help"), careful=True),
         Setting("visitor_home", T("set.home"), "", T("set.home.help"), careful=True),
         Setting("visitor_days", T("set.days"), 30, T("set.days.help"), unit=T("unit.days"), least=1, most=90, careful=True),
-        Setting("visitor_ways", T("set.ways"), "mail, github", T("set.ways.help"), choices=("mail", "github"), many=True, careful=True),
+        Setting("visitor_ways", T("set.ways"), "mail, github", T("set.ways.help"), choices=("mail", "github"), many=True, careful=True,
+                labels={"mail": T("way.mail"), "github": "GitHub"}),
         Setting("visitor_github_id", T("set.id"), "", careful=True),
         Setting("visitor_github_secret", T("set.secret"), "", T("set.secret.help"), secret=True, careful=True),
         Setting("visitor_reserved", T("set.reserved"), "站长, 管理员", T("set.reserved.help")),  # i18n: 存下来的值

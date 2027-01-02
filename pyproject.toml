@@ -1,12 +1,12 @@
 [project]
 name = "eavekit-visitor"
-version = "0.1.6+eave"  # 发版改这里、插件类里的 version、web/package.json、CHANGELOG.md 和 README.md 的升级记录，测试会核对
+version = "0.1.7+eave"  # 发版改这里、插件类里的 version、web/package.json、CHANGELOG.md 和 README.md 的升级记录，测试会核对
 description = "访客使用邮箱验证码或 GitHub 登录后留言，与后台登录相互独立"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["eavekit>=0.1.32,<0.2"]
+dependencies = ["eavekit>=0.1.33,<0.2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "psycopg[binary]>=3.2", "pymysql[rsa]>=1.1"]
