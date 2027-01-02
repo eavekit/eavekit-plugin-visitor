@@ -13,6 +13,7 @@
   "unit.days": "days",
   "set.ways": "Sign-in methods",
   "set.ways.help": "mail is a code sent by email, github is GitHub",
+  "way.mail": "Email code",
   "set.id": "GitHub app client ID",
   "set.secret": "GitHub app client secret",
   "set.secret.help": "Stored encrypted",

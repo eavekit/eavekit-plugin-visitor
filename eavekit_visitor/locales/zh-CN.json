@@ -13,6 +13,7 @@
   "unit.days": "天",
   "set.ways": "启用的登录方式",
   "set.ways.help": "mail 是邮箱验证码，github 是 GitHub",
+  "way.mail": "邮箱验证码",
   "set.id": "GitHub 应用 Client ID",
   "set.secret": "GitHub 应用密钥",
   "set.secret.help": "加密保存",
