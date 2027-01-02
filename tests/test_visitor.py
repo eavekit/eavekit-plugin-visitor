@@ -468,3 +468,16 @@ def test_for_other_plugins(join, app, kit, site, owner):
         with pytest.raises(Exception, match="停用"):
             people.who(db, Ask)
         assert people.mail_of(db, who.id) == "" and db.scalars(select(Name)).one().person == who.id
+
+
+def test_in_english(browser, post, site):
+    """验证码邮件和报错都用访客当时的语言。"""
+    site.languages = ("zh-CN", "en")
+    it, en = browser(), {"accept-language": "en"}
+    it.post(f"{V}/mail", json={"mail": "a@example.com"}, headers=en)
+    _, subject, body = post.box[-1]
+    assert subject == "Your code for www.example.com" and body.startswith(f"Your code: {post.code}\n\nUse it to sign in to www.example.com within 10 minutes.")
+    assert it.post(f"{V}/mail/code", json={"code": wrong(post)}, headers=en).json() == {"detail": "The code is wrong or has expired"}
+    it.post(f"{V}/mail/code", json={"code": post.code}, headers=en)
+    assert it.post(f"{V}/name", json={"name": "deleted USER"}, headers=en).json() == {"detail": "This name isn't available. Choose another"}
+    assert it.post(f"{V}/name", json={"name": "站长"}).json() == {"detail": "此昵称不可用，请换一个"}

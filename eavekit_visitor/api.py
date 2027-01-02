@@ -1,7 +1,7 @@
 import hmac
 from typing import Annotated, Any, Literal
 
-from eavekit import Refuse, public
+from eavekit import Refuse, i18n, public
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi import Path as InPath
 from fastapi.responses import RedirectResponse
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as Db_
 from . import github, names
 from .service import COOKIE, FRESH, HALF, People
 from .store import Face, Person, Session, digest, now_ms
+from .text import T
 
 Pid = Annotated[str, InPath(max_length=32, pattern="^[0-9a-f]+$")]
 HOUR, DAY = 3600, 86_400
@@ -25,7 +26,7 @@ class Strict(BaseModel):
     def fits(cls, value):
         """数据库存不下的字符，在这里就拦住。"""
         if isinstance(value, str) and ("\0" in value or any("\ud800" <= c <= "\udfff" for c in value)):
-            raise HTTPException(422, "内容包含无法保存的字符")
+            raise HTTPException(422, i18n.local(T("bad.text")))
         return value
 
 
@@ -69,26 +70,26 @@ def build(kit, people: People) -> APIRouter:
     def opened(response: Response) -> None:
         response.headers["Cache-Control"] = "no-store"
         if not people.on:
-            raise HTTPException(404, "未启用访客登录")
+            raise HTTPException(404, i18n.local(T("off")))
 
     def from_site(request: Request) -> None:
         """改东西的都只收网站自己发来的，别的网站借不了访客的登录状态。"""
         if not people.set("site") or request.headers.get("origin") != people.set("site"):
-            raise HTTPException(403, "只能在网站上登录")
+            raise HTTPException(403, i18n.local(T("outside")))
 
     def source(request: Request) -> str:
         return kit.service("vault").tag("ip", host.client_ip(request))
 
     def now_in(request: Request, db: Db) -> Person:
         if not (person := people.person(db, request)):
-            raise HTTPException(401, "请先登录")
+            raise HTTPException(401, i18n.local(T("sign.in")))
         return person
 
     def just_in(request: Request, db: Db) -> Person:
         """注销和换邮箱，要刚登录不久，免得别人借用没锁的电脑。"""
         person, row = now_in(request, db), people.session(db, request)
         if row.created < now_ms() - FRESH:
-            raise HTTPException(403, "此操作需要近期登录，请退出后重新登录")
+            raise HTTPException(403, i18n.local(T("sign.again")))
         return person
 
     Tag, Here, Fresh = Annotated[str, Depends(source)], Annotated[Person, Depends(now_in)], Annotated[Person, Depends(just_in)]
@@ -96,11 +97,11 @@ def build(kit, people: People) -> APIRouter:
 
     def only(way: str) -> None:
         if way not in people.ways:
-            raise HTTPException(404, "未启用此登录方式")
+            raise HTTPException(404, i18n.local(T("off.way")))
 
     def allowed(db: Db_, tag: str) -> None:
         if kit.service("safety").banned(db, tag):
-            raise HTTPException(403, "暂时无法登录")
+            raise HTTPException(403, i18n.local(T("banned")))
 
     # ---------- Cookie ----------
     def put(response: Response, name: str, value: str, seconds: int, same: str) -> None:
@@ -131,13 +132,13 @@ def build(kit, people: People) -> APIRouter:
         allowed(db, tag)
         box = kit.service("vault").tag("visitor.box", names.box(mail))
         if not people.hit("source", tag, 10, HOUR):
-            raise HTTPException(429, "请求过于频繁，请 1 小时后重试")
+            raise HTTPException(429, i18n.local(T("often")))
         if not people.hit("minute", box, 1, 60):
-            raise HTTPException(429, "每分钟只能发送一封，请稍后重试")
+            raise HTTPException(429, i18n.local(T("minute")))
         if not (people.hit("hour", box, 5, HOUR) and people.hit("day", box, 10, DAY)):
-            raise HTTPException(429, "此邮箱今日接收的验证码过多，请稍后重试")
+            raise HTTPException(429, i18n.local(T("many")))
         if not people.hit("all", "all", people.set("mails_a_day"), DAY):
-            raise HTTPException(429, "今日验证码发送数量已达上限，请明天重试或使用其他登录方式")
+            raise HTTPException(429, i18n.local(T("full")))
         key, letter = people.post_code(db, request, mail, person)
         db.commit()
         half(response, key)
@@ -151,9 +152,9 @@ def build(kit, people: People) -> APIRouter:
         db.commit()  # 错的也要记下来
         if not good:
             if row and not people.hit("wrong", tag, 30, HOUR):
-                kit.service("safety").strike(db, tag, "猜验证码")
+                kit.service("safety").strike(db, tag, T("strike.code"))
                 db.commit()
-            raise HTTPException(422, "验证码错误或已过期")
+            raise HTTPException(422, i18n.local(T("bad.code")))
         return row.hash, kit.service("vault").open("visitor.mail", row.mail)
 
     @api.post("/v1/visitor/mail", dependencies=[public("还没登录才要用它。靠限频挡住拿它乱发信的"), *writing])
@@ -232,9 +233,9 @@ def build(kit, people: People) -> APIRouter:
         allowed(db, tag)
         row = people.halfway(db, request, "name")
         if not row:
-            raise HTTPException(401, "登录已超时，请重新登录")
+            raise HTTPException(401, i18n.local(T("late")))
         if not people.hit("name", tag, 30, HOUR):
-            raise HTTPException(429, "尝试次数过多，请 1 小时后重试")
+            raise HTTPException(429, i18n.local(T("tries")))
         mail = people.vault.open("visitor.mail", row.mail) if row.mail else ""
         h, gid, gname, face = row.hash, row.github, row.github_name, row.face
         person = Person(name="", mail=row.mail, mail_tag=people.mail_tag(mail) if mail else None, github=gid, github_name=gname)
@@ -245,7 +246,7 @@ def build(kit, people: People) -> APIRouter:
             db.flush()
         except IntegrityError:  # 同一刻有人占了这个名字，或者同一个人在两处一起注册
             db.rollback()
-            raise HTTPException(409, "此昵称已被使用，或你已在其他设备完成注册，请刷新") from None
+            raise HTTPException(409, i18n.local(T("name.race"))) from None
         people.forget(db, h)
         let_in(db, response, person, "new")
         db.commit()
@@ -258,7 +259,7 @@ def build(kit, people: People) -> APIRouter:
     def face(pid: Pid, db: Db):
         """GitHub 头像，存在自己这里的"""
         if not people.on or not (row := db.get(Face, pid)):
-            raise HTTPException(404, "头像不存在")
+            raise HTTPException(404, i18n.local(T("no.face")))
         safe = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "public, max-age=86400",
                 "Cross-Origin-Resource-Policy": "same-site"}
         return Response(row.body, media_type=row.kind, headers=safe)
@@ -268,20 +269,20 @@ def build(kit, people: People) -> APIRouter:
     def change(body: Profile, person: Here, db: Db):
         """改名字、网址，开关回复通知"""
         if person.blocked:
-            raise HTTPException(403, "此账号已停用")
+            raise HTTPException(403, i18n.local(T("stopped")))
         if body.name is not None and names.clean(body.name) != person.name:
             if not people.hit("rename", person.id, 3, DAY):
-                raise HTTPException(429, "每天最多更改 3 次昵称")
+                raise HTTPException(429, i18n.local(T("name.daily")))
             try:
                 person.name = people.claim(db, body.name, person.id)
                 db.flush()
             except IntegrityError:
                 db.rollback()
-                raise HTTPException(409, "此昵称已被使用，请换一个") from None
+                raise HTTPException(409, i18n.local(T("name.used"))) from None
         if body.link is not None:
             person.link = names.web(body.link)
             if body.link.strip() and not person.link:
-                raise HTTPException(422, "网址须以 http:// 或 https:// 开头")
+                raise HTTPException(422, i18n.local(T("bad.link")))
         if body.notify is not None:
             person.notify = body.notify
         db.commit()
@@ -291,7 +292,7 @@ def build(kit, people: People) -> APIRouter:
     def my_mail(body: Mail, request: Request, response: Response, later: BackgroundTasks, person: Fresh, db: Db, tag: Tag):
         """给新邮箱发验证码"""
         if person.blocked:
-            raise HTTPException(403, "此账号已停用")
+            raise HTTPException(403, i18n.local(T("stopped")))
         return send_code(db, request, response, later, tag, body.mail, person.id)
 
     @api.post("/v1/visitor/me/mail/code", dependencies=[public("补邮箱或换邮箱的第二步，凭发到新邮箱的验证码"), *writing])
@@ -300,19 +301,19 @@ def build(kit, people: People) -> APIRouter:
         h, mail = check_code(db, request, tag, body.code, person.id)
         other = people.by_mail(db, mail)
         if other and other.id != person.id:
-            raise HTTPException(409, "此邮箱已注册，请直接用它登录")
+            raise HTTPException(409, i18n.local(T("mail.used")))
         old = people.open_mail(person)
         person.mail, person.mail_tag = people.vault.seal("visitor.mail", mail), people.mail_tag(mail)
         people.forget(db, h)
         db.query(Session).filter(Session.person == person.id, Session.hash != people.session(db, request).hash).delete()  # 别的设备都退出
         host.audit(db, None, "visitor.mail", person.id)
         if old and old != mail and (box := kit.service("mail")):
-            box.later(db, f"visitor moved {h[:32]}", old, "账号邮箱已更换", f"你在 {people.set('site')} 的账号已更换邮箱，今后请使用新邮箱登录。\n\n如非本人操作，请立即联系站长。")
+            box.later(db, f"visitor moved {h[:32]}", old, i18n.local(T("moved.title")), i18n.local(T("moved.text", site=people.set("site"))))
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
-            raise HTTPException(409, "此邮箱已注册，请直接用它登录") from None
+            raise HTTPException(409, i18n.local(T("mail.used"))) from None
         half(response, "")
         return {"me": people.mine(db, person)}
 
@@ -329,7 +330,7 @@ def build(kit, people: People) -> APIRouter:
     def gone(body: Gone, response: Response, person: Fresh, db: Db):
         """注销，马上生效"""
         if person.blocked:  # 不然停用的人注销了再来就行
-            raise HTTPException(403, "此账号已停用，如需注销请联系站长")
+            raise HTTPException(403, i18n.local(T("stopped.gone")))
         host.audit(db, None, "visitor.gone", person.id, body.comments)
         people.purge(db, person, body.comments)
         db.commit()
@@ -339,7 +340,7 @@ def build(kit, people: People) -> APIRouter:
     # ---------- 站长 ----------
     def pick(db: Db_, pid: str) -> Person:
         if not (person := db.get(Person, pid)):
-            raise Refuse("访客不存在或已注销", 404)
+            raise Refuse(T("no.person"), 404)
         return person
 
     @api.get("/admin/visitors")
